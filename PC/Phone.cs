@@ -60,10 +60,15 @@ sealed class Phone(Config cfg)
             Raid.Clan => ("⚠️ ¡BASE DEL CLAN EN PELIGRO!", $"**Están raideando la base de {who}.** ¡Échale una mano!\n*A clan base is in danger!*", 0xF59E0B, $"🛡️ {who}"),
             _ => ("✅ Prueba de Raid Alert", "Todo funciona. Los avisos de raideo llegarán a este canal.\n*Test alert, everything works.*", 0x9EE6DF, "🔔 Prueba"),
         };
-        var fields = new List<object> { new { name = "Raideado", value = target, inline = true } };
+        var fields = new List<object>
+        {
+            new { name = "Objetivo", value = target, inline = true },
+            new { name = "Hora", value = $"<t:{now.ToUnixTimeSeconds()}:T>", inline = true }, // cada uno la ve en su zona horaria
+            new { name = "Hace", value = $"<t:{now.ToUnixTimeSeconds()}:R>", inline = true },
+        };
+        // Discord pone tres por fila: estos dos caen en la segunda.
         if (Plain(place) != "") fields.Add(new { name = "Lugar", value = "📍 " + Plain(place), inline = true });
         if (Plain(cfg.Server) != "") fields.Add(new { name = "Servidor", value = "🌐 " + Plain(cfg.Server), inline = true });
-        fields.Add(new { name = "Hora", value = $"<t:{now.ToUnixTimeSeconds()}:T> (<t:{now.ToUnixTimeSeconds()}:R>)", inline = false }); // cada uno la ve en su zona horaria
         var body = new
         {
             username = "Coreus BOT",
