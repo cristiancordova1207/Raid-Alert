@@ -86,10 +86,8 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
     {
         var mine = kind == Raid.Mine;
         var name = mine ? "" : Detector.ClanName(text);
-        if (name == "") name = "un aliado";
-        Log?.Invoke(mine ? "¡RAIDEO! Avisando al móvil…" : $"¡Raidean la base de {name}! Avisando al móvil…");
-        var discord = phone.Discord(mine ? "🚨 **¡TU BASE ESTÁ BAJO ATAQUE!** · Your base is under attack!"
-            : $"⚠️ **¡La base de {name.Replace("*", "")} está en peligro!** · A clan base is in danger!");
+        Log?.Invoke(mine ? "¡RAIDEO! Avisando al móvil…" : $"¡Raidean la base de {(name == "" ? "un aliado" : name)}! Avisando al móvil…");
+        var discord = phone.Discord(kind, name);
         Log?.Invoke(await phone.SendConfirmed(mine ? "raid" : "clan", 6) ? "El móvil está sonando ✓" : "⚠ El móvil no ha confirmado el aviso");
         if (await discord) Log?.Invoke("Aviso publicado en Discord ✓");
     }

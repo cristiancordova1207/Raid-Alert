@@ -92,7 +92,7 @@ sealed class MainForm : Form
         {
             test.Enabled = false;
             Add("Enviando prueba…");
-            var toDiscord = phone.Discord("🔔 Prueba de Raid Alert: todo funciona.");
+            var toDiscord = phone.Discord(Raid.None);
             Add(await phone.SendConfirmed("test", 2) ? "Prueba recibida en el móvil ✓" : "⚠ El móvil no contesta. ¿Está conectado y con internet?");
             if (cfg.DiscordWebhook != "") Add(await toDiscord ? "Prueba publicada en Discord ✓" : "⚠ Discord no ha aceptado la prueba");
             test.Enabled = true;

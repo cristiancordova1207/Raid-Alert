@@ -10,6 +10,7 @@ namespace RaidAlert;
 /// </summary>
 sealed class Phone(Config cfg)
 {
+    const string Logo = "https://coreus-shop.pages.dev/logo.png";
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
     public async Task<string?> Send(string code)
@@ -44,19 +45,46 @@ sealed class Phone(Config cfg)
         return false;
     }
 
-    public async Task<bool> Discord(string text)
+    /// <summary>Tarjeta en #raid-alert. kind None = prueba.</summary>
+    public async Task<bool> Discord(Raid kind, string ally = "")
     {
         if (cfg.DiscordWebhook == "") return false;
+        var now = DateTimeOffset.UtcNow;
+        var who = ally == "" ? "un aliado" : new string(ally.Where(c => !"*_`~|<>@[]()\\".Contains(c)).ToArray());
+        var (title, text, color, target) = kind switch
+        {
+            Raid.Mine => ("🚨 ¡TU BASE ESTÁ BAJO ATAQUE!", "**Te están raideando ahora mismo.** ¡Entra a defenderla!\n*Your base is under attack!*", 0xE4202C, "🏠 Tu base"),
+            Raid.Clan => ("⚠️ ¡BASE DEL CLAN EN PELIGRO!", $"**Están raideando la base de {who}.** ¡Échale una mano!\n*A clan base is in danger!*", 0xF59E0B, $"🛡️ {who}"),
+            _ => ("✅ Prueba de Raid Alert", "Todo funciona. Los avisos de raideo llegarán a este canal.\n*Test alert, everything works.*", 0x9EE6DF, "🔔 Prueba"),
+        };
+        var body = new
+        {
+            username = "Coreus BOT",
+            avatar_url = Logo,
+            content = kind == Raid.None ? "" : cfg.DiscordMention,
+            allowed_mentions = new { parse = cfg.DiscordMention == "" ? Array.Empty<string>() : ["users", "roles", "everyone"] },
+            embeds = new[]
+            {
+                new
+                {
+                    title, color, description = text,
+                    thumbnail = new { url = Logo },
+                    fields = new[]
+                    {
+                        new { name = "Objetivo", value = target, inline = true },
+                        new { name = "Hora", value = $"<t:{now.ToUnixTimeSeconds()}:T>", inline = true }, // cada uno la ve en su zona horaria
+                        new { name = "Hace", value = $"<t:{now.ToUnixTimeSeconds()}:R>", inline = true },
+                    },
+                    footer = new { text = "Raid Alert · Rob Run", icon_url = Logo },
+                    timestamp = now.ToString("O"),
+                },
+            },
+        };
         for (int i = 0; i < 3; i++)
         {
             try
             {
-                using var r = await Http.PostAsJsonAsync(cfg.DiscordWebhook, new
-                {
-                    username = "Coreus BOT", avatar_url = "https://coreus-shop.pages.dev/logo.png",
-                    content = $"{cfg.DiscordMention} {text}".Trim(),
-                    allowed_mentions = new { parse = cfg.DiscordMention == "" ? Array.Empty<string>() : ["users", "roles", "everyone"] },
-                });
+                using var r = await Http.PostAsJsonAsync(cfg.DiscordWebhook, body);
                 if (r.IsSuccessStatusCode) return true;
             }
             catch { }

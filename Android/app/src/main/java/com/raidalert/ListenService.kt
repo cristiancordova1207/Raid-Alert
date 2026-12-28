@@ -4,6 +4,7 @@ import android.app.*
 import android.content.*
 import android.media.*
 import android.os.*
+import android.provider.Settings
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -173,11 +174,13 @@ class ListenService : Service() {
             .setContentText(when (code) { "test" -> "Así sonará cuando te raideen."; "clan" -> "Están raideando a alguien de tu clan en Rob Run."; else -> "Te están raideando en Rob Run." })
             .setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true)
             .setContentIntent(full).setFullScreenIntent(full, true)
-            .addAction(Notification.Action.Builder(null, "PARAR", stop).build()).build()
+            .addAction(Notification.Action.Builder(null, "APAGAR ALARMA", stop).build()).build()
         nm.notify(2, n)
+        // Con la pantalla encendida Android solo enseña un aviso arriba; con este permiso la ventana salta sobre cualquier app.
+        if (Settings.canDrawOverlays(this)) startActivity(Intent(this, AlarmActivity::class.java).putExtra("kind", code).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         vibrator().vibrate(VibrationEffect.createWaveform(longArrayOf(0, 700, 300), 0),
             AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
-        play(if (code == "clan") R.raw.clan else R.raw.sirena, if (code == "test") 8_000L else 5 * 60_000L)
+        play(if (code == "clan") R.raw.clan else R.raw.sirena, if (code == "test") 8_000L else prefs.getInt("minutes", 5) * 60_000L)
     }
 
     private fun play(sound: Int, millis: Long) {
