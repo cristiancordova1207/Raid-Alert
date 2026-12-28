@@ -33,6 +33,8 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
         var lastBanner = new Dictionary<Raid, DateTime>(); // última vez que se vio cada cartel
         var lastBeat = DateTime.UtcNow;
         var lost = false;
+        var chat = new List<(string Name, DateTime Seen)>(); // raideos del chat ya contados
+        DateTime? chatRead = null;
         Log?.Invoke(await phone.Send("on") != null ? "Vigilancia activada" : "Sin internet: el móvil aún no sabe que vigilo");
         while (!token.IsCancellationRequested)
         {
@@ -54,6 +56,21 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
                             // El mismo cartel dura varios segundos: solo avisa si llevaba 30 s sin verse.
                             if (now - lastBanner.GetValueOrDefault(kind) > TimeSpan.FromSeconds(30)) _ = Alert(kind, text);
                             lastBanner[kind] = now;
+                        }
+                        // El chat del clan avisa aunque no salga cartel.
+                        if (chatRead == null || now - chatRead >= TimeSpan.FromSeconds(3))
+                        {
+                            foreach (var (who, place) in await Detector.ReadChat(frame!))
+                            {
+                                var i = chat.FindIndex(c => Detector.Same(c.Name, who));
+                                // Los mensajes que ya estaban al empezar no cuentan, y uno ya contado no se repite mientras siga en pantalla.
+                                var isNew = chatRead != null && (i < 0 || now - chat[i].Seen > TimeSpan.FromMinutes(10));
+                                if (i >= 0) chat[i] = (chat[i].Name, now); else chat.Add((who, now));
+                                if (!isNew || lastBanner.Values.Any(t => now - t <= TimeSpan.FromSeconds(30))) continue; // el cartel ya avisó
+                                lastBanner[Raid.Clan] = now;
+                                _ = Alert(Raid.Clan, "", who, place);
+                            }
+                            chatRead = now;
                         }
                         Status?.Invoke("Vigilando tu base", true);
                     }
@@ -82,19 +99,18 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
         Status?.Invoke("Vigilancia apagada", false);
     }
 
-    async Task Alert(Raid kind, string text)
+    async Task Alert(Raid kind, string text, string name = "", string place = "")
     {
         var mine = kind == Raid.Mine;
-        var name = mine ? "" : Detector.ClanName(text);
+        if (!mine && name == "") name = Detector.ClanName(text);
         Log?.Invoke(mine ? "¡RAIDEO! Avisando al móvil…" : $"¡Raidean la base de {(name == "" ? "un aliado" : name)}! Avisando al móvil…");
-        var discord = Post(kind, name);
+        var discord = Post(kind, name, place);
         Log?.Invoke(await phone.SendConfirmed(mine ? "raid" : "clan", 6) ? "El móvil está sonando ✓" : "⚠ El móvil no ha confirmado el aviso");
         if (await discord) Log?.Invoke("Aviso publicado en Discord ✓");
     }
 
-    async Task<bool> Post(Raid kind, string name)
+    async Task<bool> Post(Raid kind, string name, string place)
     {
-        var place = "";
         // El mensaje del chat puede salir un poco después que el cartel. El móvil no espera por esto.
         for (int i = 0; i < 3 && kind == Raid.Clan && name != "" && place == ""; i++)
         {
@@ -102,7 +118,7 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
             try
             {
                 var (_, frame) = grab();
-                using (frame) if (frame != null) place = await Detector.FindPlace(frame, name);
+                using (frame) if (frame != null) place = (await Detector.ReadChat(frame)).LastOrDefault(r => Detector.Same(r.Name, name)).Place ?? "";
             }
             catch { }
         }
