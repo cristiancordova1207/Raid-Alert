@@ -9,6 +9,7 @@ sealed class Config
     public string Topic { get; set; } = "ra-" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
     public string Theme { get; set; } = "Cozy Night";
     public string DiscordWebhook { get; set; } = "";
+    public string Server { get; set; } = "";
     public string DiscordMention { get; set; } = "";
 
     public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Raid Alert");

@@ -60,6 +60,8 @@ sealed class MainForm : Form
     readonly PillButton test = new() { Text = "Probar alarma", Font = new Font("Segoe UI Semibold", 10) };
     readonly PillButton pair = new() { Text = "Conectar móvil", Font = new Font("Segoe UI Semibold", 10) };
     readonly PillButton theme = new() { Font = new Font("Segoe UI", 9) };
+    readonly Label serverLabel = new() { Text = "Servidor", Font = new Font("Segoe UI Semibold", 10), TextAlign = ContentAlignment.MiddleLeft };
+    readonly TextBox server = new() { PlaceholderText = "Ej.: Silver Valley 123 (sale en Discord)", MaxLength = 60, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Segoe UI", 10) };
     readonly ListBox log = new() { BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 9.5f), IntegralHeight = false };
     readonly NotifyIcon tray = new() { Text = "Raid Alert", Visible = true };
     bool good, quitting;
@@ -84,8 +86,12 @@ sealed class MainForm : Form
         watch.SetBounds(28, 172, 404, 62);
         test.SetBounds(28, 248, 196, 44);
         pair.SetBounds(236, 248, 196, 44);
-        log.SetBounds(28, 312, 404, 184);
-        Controls.AddRange([title, theme, status, hint, watch, test, pair, log]);
+        serverLabel.SetBounds(28, 306, 76, 27);
+        server.SetBounds(108, 306, 324, 27);
+        log.SetBounds(28, 348, 404, 148);
+        Controls.AddRange([title, theme, status, hint, watch, test, pair, serverLabel, server, log]);
+        server.Text = cfg.Server;
+        server.TextChanged += (_, _) => { cfg.Server = server.Text.Trim(); cfg.Save(); };
 
         watch.Click += async (_, _) => await Toggle();
         test.Click += async (_, _) =>
@@ -162,6 +168,8 @@ sealed class MainForm : Form
         title.ForeColor = T.Text;
         hint.ForeColor = T.Soft;
         status.ForeColor = good ? T.Good : T.Bad;
+        serverLabel.ForeColor = server.ForeColor = T.Text;
+        server.BackColor = T.Panel;
         log.BackColor = T.Back;
         log.ForeColor = T.Soft;
         theme.Text = T.Name;

@@ -87,9 +87,26 @@ sealed class Watcher(Phone phone, Func<(GameState State, Bitmap? Frame)>? grab =
         var mine = kind == Raid.Mine;
         var name = mine ? "" : Detector.ClanName(text);
         Log?.Invoke(mine ? "¡RAIDEO! Avisando al móvil…" : $"¡Raidean la base de {(name == "" ? "un aliado" : name)}! Avisando al móvil…");
-        var discord = phone.Discord(kind, name);
+        var discord = Post(kind, name);
         Log?.Invoke(await phone.SendConfirmed(mine ? "raid" : "clan", 6) ? "El móvil está sonando ✓" : "⚠ El móvil no ha confirmado el aviso");
         if (await discord) Log?.Invoke("Aviso publicado en Discord ✓");
+    }
+
+    async Task<bool> Post(Raid kind, string name)
+    {
+        var place = "";
+        // El mensaje del chat puede salir un poco después que el cartel. El móvil no espera por esto.
+        for (int i = 0; i < 3 && kind == Raid.Clan && name != "" && place == ""; i++)
+        {
+            if (i > 0) await Task.Delay(1000);
+            try
+            {
+                var (_, frame) = grab();
+                using (frame) if (frame != null) place = await Detector.FindPlace(frame, name);
+            }
+            catch { }
+        }
+        return await phone.Discord(kind, name, place);
     }
 
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);

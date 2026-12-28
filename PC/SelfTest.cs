@@ -43,6 +43,26 @@ static class SelfTest
         Expect("nombre es", "LIKOLIKO", Detector.ClanName("iLA BASE DE LIKOLIKO ESTÁ EN PELIGRO!"));
         Expect("nombre en", "LIKOLIKO", Detector.ClanName("LIKOLIKO'S BASE IS IN DANGER!"));
 
+        foreach (var (chat, ally, want) in new[]
+        {
+            ("iLa base de [ABC] Kaka en Looty Bay #12 está siendo vulnerada!", "KAKA", "Looty Bay #12"),
+            ("Kaka's base in Looty Bay #12 is being breached!", "KAKA", "Looty Bay #12"),
+            ("La base de Kaka en Norte #1 está siendo vulnerada! hola La base de Kaka en Sur #2 estå siendo vulnerada!", "KAKA", "Sur #2"),
+            ("La base de Pepe en Norte #1 está siendo vulnerada!", "KAKA", ""), ("Chat de Kaka hola", "KAKA", ""), ("La base de X en Y #1 está siendo vulnerada", "", ""),
+        })
+            Expect($"lugar «{chat}»", want, Detector.ChatPlace(chat, ally));
+        using (var fake = new Bitmap(1920, 1080))
+        {
+            using (var g = Graphics.FromImage(fake))
+            {
+                g.Clear(Color.FromArgb(150, 135, 120));
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                using var font = new Font("Arial Narrow", 17, FontStyle.Bold, GraphicsUnit.Pixel);
+                g.DrawString("¡La base de Kaka en Looty Bay #12 está siendo\nvulnerada!", font, Brushes.White, 40, 790);
+            }
+            Expect("lugar en imagen (simulada)", "Looty Bay #12", Task.Run(() => Detector.FindPlace(fake, "KAKA")).Result);
+        }
+
         foreach (var file in args.Skip(1))
         {
             using var raw = new Bitmap(file);

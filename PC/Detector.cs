@@ -83,6 +83,37 @@ static class Detector
         return (m.Groups[1].Value + m.Groups[2].Value).Trim();
     }
 
+    /// <summary>Lugar de la base del aliado, si el chat (abajo a la izquierda) dice «La base de X en LUGAR está siendo vulnerada».</summary>
+    public static async Task<string> FindPlace(Bitmap f, string ally)
+    {
+        var src = new RectangleF(0, f.Height * 0.45f, Math.Min(f.Width, f.Height * 0.8f), f.Height * 0.38f);
+        var k = 2400 / src.Width;
+        using var b = new Bitmap(2400, (int)(src.Height * k), PixelFormat.Format32bppPArgb);
+        using (var g = Graphics.FromImage(b))
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(f, new RectangleF(0, 0, b.Width, b.Height), src, GraphicsUnit.Pixel);
+        }
+        using var soft = ToSoftware(b);
+        foreach (var engine in Engines)
+            if (ChatPlace((await engine.RecognizeAsync(soft)).Text, ally) is var place and not "") return place;
+        return "";
+    }
+
+    /// <summary>El último mensaje manda, y solo si habla del mismo aliado: el chat guarda raideos viejos.</summary>
+    public static string ChatPlace(string chat, string ally)
+    {
+        if (Letters(ally).Length < 2) return "";
+        foreach (var m in System.Text.RegularExpressions.Regex.Matches(chat,
+            @"BASE DE\s+(?<n>(?:(?!BASE DE).){1,40}?)\s+EN\s+(?<p>(?:(?!BASE DE).){2,40}?)\s+EST.\s+SIENDO|(?<n>\S+)\s?['’´`]\s?S BASE IN\s+(?<p>.{2,40}?)\s+IS BEING",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase).Reverse())
+            if (Distance(Letters(ally), Letters(m.Groups["n"].Value)) <= Letters(ally).Length / 4) return m.Groups["p"].Value.Trim();
+        return "";
+    }
+
+    static string Letters(string s) => new(s.Normalize(NormalizationForm.FormD).ToUpperInvariant()
+        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && char.IsAsciiLetterOrDigit(c)).ToArray());
+
     /// <summary>Errores mínimos para encontrar <paramref name="p"/> en cualquier parte del texto.</summary>
     static int Distance(string p, string t)
     {
